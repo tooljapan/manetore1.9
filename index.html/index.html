@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SNSアカウント診断ツール</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Orbitron:wght@400;700;900&display=swap');
+        
+        :root {
+            --vivid-red: #FF0000;
+            --neon-blue: #00f3ff;
+            --neon-yellow: #ccff00;
+            --dark-bg: #050814;
+            --card-bg: rgba(15, 23, 42, 0.7);
+        }
+
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: var(--dark-bg);
+            color: #f8fafc;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(255, 0, 0, 0.05), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(0, 243, 255, 0.05), transparent 25%);
+        }
+
+        .font-orbitron { font-family: 'Orbitron', sans-serif; }
+
+        .glass-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--vivid-red), transparent);
+            opacity: 0.5;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 4px;
+            margin-bottom: 1.5rem;
+        }
+        
+        .tab-btn {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #64748b;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .tab-btn.active {
+            background: var(--vivid-red);
+            color: white;
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.4);
+        }
+
+        .input-group {
+            position: relative;
+            margin-bottom: 1.5rem;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #94a3b8;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .cyber-input {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            padding: 1rem 1rem 1rem 3rem;
+            border-radius: 8px;
+            font-family: 'Orbitron', 'Noto Sans JP', sans-serif;
+            font-size: 1.2rem;
+            transition: all 0.3s;
+        }
+
+        .cyber-input:focus {
+            outline: none;
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+            background: rgba(0, 243, 255, 0.05);
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 1rem;
+            top: 2.3rem;
+            color: #64748b;
+            font-size: 1.2rem;
+        }
+
+        .analyze-btn {
+            background: linear-gradient(45deg, #FF0000, #8b0000);
+            color: white;
+            border: none;
+            padding: 1.2rem;
+            width: 100%;
+            font-size: 1.2rem;
+            font-weight: 900;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .analyze-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 30px rgba(255, 0, 0, 0.6);
+            background: linear-gradient(45deg, #ff1a1a, #a30000);
+        }
+
+        /* Results Area */
+        #result-section {
+            display: none;
+            animation: slideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .power-score-box {
+            text-align: center;
+            padding: 2rem;
+            background: radial-gradient(circle at center, rgba(255,0,0,0.1) 0%, transparent 70%);
+            border: 1px solid rgba(255, 0, 0, 0.2);
+            border-radius: 16px;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .power-label {
+            font-size: 1rem;
+            color: #94a3b8;
+            font-weight: bold;
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            margin-bottom: 0.5rem;
+        }
+
+        .power-value {
+            font-size: 5rem;
+            font-weight: 900;
+            font-family: 'Orbitron', sans-serif;
+            color: #fff;
+            text-shadow: 0 0 20px rgba(255, 0, 0, 0.8), 0 0 40px rgba(255, 0, 0, 0.4);
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .rank-badge {
+            display: inline-block;
+            font-size: 2rem;
+            font-weight: 900;
+            padding: 0.2rem 1rem;
+            border-radius: 8px;
+            font-family: 'Orbitron', sans-serif;
+            margin-left: 1rem;
+            border: 2px solid;
+        }
+        
+        .rank-S { color: #ccff00; border-color: #ccff00; text-shadow: 0 0 10px #ccff00; box-shadow: 0 0 15px rgba(204,255,0,0.3) inset; }
+        .rank-A { color: #00f3ff; border-color: #00f3ff; text-shadow: 0 0 10px #00f3ff; box-shadow: 0 0 15px rgba(0,243,255,0.3) inset; }
+        .rank-B { color: #a78bfa; border-color: #a78bfa; }
+        .rank-C { color: #94a3b8; border-color: #94a3b8; }
+        .rank-D { color: #64748b; border-color: #64748b; }
+
+        .radar-container {
+            position: relative;
+            height: 350px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .stat-box {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.05);
+            padding: 1rem;
+            border-radius: 8px;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            margin-bottom: 0.25rem;
+            font-weight: bold;
+        }
+
+        .stat-val {
+            font-size: 1.5rem;
+            font-weight: 900;
+            font-family: 'Orbitron', sans-serif;
+            color: var(--neon-blue);
+        }
+
+        .advice-box {
+            background: linear-gradient(135deg, rgba(30,41,59,0.9), rgba(15,23,42,0.9));
+            border-left: 4px solid var(--vivid-red);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-top: 2rem;
+            font-size: 0.95rem;
+            line-height: 1.7;
+            color: #cbd5e1;
+        }
+
+        /* 診断中ローダー */
+        #loader {
+            display: none;
+            text-align: center;
+            padding: 3rem 0;
+        }
+        .scan-line {
+            width: 100%;
+            height: 2px;
+            background: var(--neon-blue);
+            box-shadow: 0 0 10px var(--neon-blue);
+            animation: scan 1.5s infinite linear;
+        }
+        @keyframes scan {
+            0% { transform: translateY(0); opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { transform: translateY(100px); opacity: 0; }
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body class="min-h-screen py-12 px-4">
+
+    <div class="max-w-5xl mx-auto">
+        
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-3xl md:text-5xl font-black mb-4 tracking-tighter uppercase font-orbitron italic">
+                <span class="text-white">ACCOUNT</span> <span class="text-red-600 text-shadow-red">POWER</span> <span class="text-white">ANALYZER</span>
+            </h1>
+            <p class="text-slate-400 text-sm md:text-base font-bold tracking-widest">SNSアカウント診断ツール</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Input Section (Left) -->
+            <div class="lg:col-span-4">
+                <div class="glass-card p-6 md:p-8 sticky top-6">
+                    <h2 class="text-lg font-black mb-4 flex items-center gap-2 border-b border-white/10 pb-4">
+                        <i class="fas fa-database text-red-600"></i> データ入力
+                    </h2>
+
+                    <!-- Tab Switcher -->
+                    <div class="tabs">
+                        <button id="tab-auto" class="tab-btn active" onclick="switchTab('auto')">
+                            <i class="fas fa-magic mr-1"></i> ID一発診断
+                        </button>
+                        <button id="tab-manual" class="tab-btn" onclick="switchTab('manual')">
+                            <i class="fas fa-pen mr-1"></i> 手動入力
+                        </button>
+                    </div>
+
+                    <!-- Mode: AUTO (ID Input) -->
+                    <div id="mode-auto">
+                        <p class="text-xs text-slate-400 mb-6 leading-relaxed">
+                            SNSのIDを入力するだけで、独自のアルゴリズムがアカウントの戦闘力を予測・算出します。
+                        </p>
+                        <div class="input-group">
+                            <label>SNSプラットフォーム</label>
+                            <i class="fas fa-hashtag input-icon"></i>
+                            <select id="auto-platform" class="cyber-input" style="appearance: none;">
+                                <option value="x">X (Twitter)</option>
+                                <option value="insta">Instagram</option>
+                                <option value="tiktok">TikTok</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>アカウントID (@不要)</label>
+                            <i class="fas fa-at input-icon"></i>
+                            <input type="text" id="auto-id" class="cyber-input" placeholder="例: elonmusk">
+                        </div>
+                        <button class="analyze-btn mt-4" onclick="startAutoAnalysis()">
+                            <i class="fas fa-radar mr-2"></i> IDから分析実行
+                        </button>
+                        <p class="text-[10px] text-slate-500 mt-4 leading-tight">
+                            ※システム仕様上、外部APIへの直接アクセスが制限されているため、IDの文字列から推測したシミュレーション数値を表示するエンタメモードです。
+                        </p>
+                    </div>
+
+                    <!-- Mode: MANUAL -->
+                    <div id="mode-manual" class="hidden">
+                        <p class="text-xs text-slate-400 mb-6 leading-relaxed">
+                            アナリティクス画面等から正確な数値を入力することで、より精密な診断が可能です。
+                        </p>
+                        <div class="input-group">
+                            <label>フォロワー数 (Followers)</label>
+                            <i class="fas fa-users input-icon"></i>
+                            <input type="number" id="inp-followers" class="cyber-input" placeholder="例: 1500" value="1500">
+                        </div>
+
+                        <div class="input-group">
+                            <label>フォロー数 (Following)</label>
+                            <i class="fas fa-user-plus input-icon"></i>
+                            <input type="number" id="inp-following" class="cyber-input" placeholder="例: 500" value="500">
+                        </div>
+
+                        <div class="input-group">
+                            <label>1投稿の平均インプレッション (Imp)</label>
+                            <i class="fas fa-eye input-icon"></i>
+                            <input type="number" id="inp-imp" class="cyber-input" placeholder="例: 3000" value="3000">
+                        </div>
+
+                        <div class="input-group">
+                            <label>1投稿の平均いいね数 (Likes)</label>
+                            <i class="fas fa-heart input-icon"></i>
+                            <input type="number" id="inp-likes" class="cyber-input" placeholder="例: 150" value="150">
+                        </div>
+
+                        <button class="analyze-btn mt-4" onclick="startAnalysis()">
+                            <i class="fas fa-calculator mr-2"></i> 手動データで診断
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Result Section (Right) -->
+            <div class="lg:col-span-8">
+                
+                <!-- 初期状態のプレースホルダー (PCでの空白対策) -->
+                <div id="initial-placeholder" class="glass-card p-12 flex flex-col items-center justify-center h-full min-h-[400px] md:min-h-[600px] text-center border-dashed border-2 border-white/10">
+                    <div class="bg-black/30 p-6 rounded-full mb-6">
+                        <i class="fas fa-radar text-5xl md:text-6xl text-slate-600 animate-pulse"></i>
+                    </div>
+                    <h3 class="text-xl md:text-2xl font-bold text-slate-400 mb-3 font-orbitron tracking-widest">SYSTEM STANDBY</h3>
+                    <p class="text-sm text-slate-500 leading-relaxed">
+                        左側のパネルから対象のアカウントID<br class="hidden md:block">または数値を入力し、分析を開始してください。
+                    </p>
+                </div>
+
+                <!-- ローディング画面 -->
+                <div id="loader" class="glass-card p-12 h-full min-h-[400px] md:min-h-[600px] flex flex-col justify-center">
+                    <div class="text-center font-orbitron text-xl md:text-2xl font-bold text-neon-blue mb-8 animate-pulse" id="loader-text">
+                        ANALYZING DATA...
+                    </div>
+                    <div class="w-full max-w-md mx-auto" style="height: 120px; position: relative; overflow: hidden; border: 1px solid rgba(0,243,255,0.2); border-radius: 8px; background: rgba(0,0,0,0.3);">
+                        <div class="scan-line"></div>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center text-[10px] md:text-xs text-slate-500 font-mono opacity-60 space-y-2" id="loader-logs">
+                            <span>CONNECTING TO DATABASE...</span>
+                            <span>CALCULATING INFLUENCE METRICS...</span>
+                            <span>EVALUATING ENGAGEMENT RATIO...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 結果画面 -->
+                <div id="result-section">
+                    <div class="glass-card p-6 md:p-10">
+                        
+                        <div class="text-center mb-6 hidden" id="target-id-display">
+                            <span class="bg-white/10 text-white font-orbitron px-4 py-1.5 rounded-full text-xs md:text-sm border border-white/5">
+                                TARGET: <span id="res-target-id" class="text-neon-blue font-bold tracking-wider">@unknown</span>
+                            </span>
+                        </div>
+
+                        <div class="power-score-box">
+                            <div class="power-label">総合戦闘力 (Total Power Score)</div>
+                            <div class="power-value">
+                                <span id="res-score">0</span>
+                                <span id="res-rank" class="rank-badge rank-B">B</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center mb-8">
+                            <!-- レーダーチャート -->
+                            <div class="radar-container">
+                                <canvas id="radarChart"></canvas>
+                            </div>
+                            
+                            <!-- 個別ステータス -->
+                            <div class="stat-grid">
+                                <div class="stat-box">
+                                    <div class="stat-label">影響力 (Influence)</div>
+                                    <div class="stat-val" id="stat-inf">0</div>
+                                </div>
+                                <div class="stat-box">
+                                    <div class="stat-label">権威性 (Authority)</div>
+                                    <div class="stat-val" id="stat-auth">0</div>
+                                </div>
+                                <div class="stat-box">
+                                    <div class="stat-label">拡散力 (Reach)</div>
+                                    <div class="stat-val" id="stat-reach">0</div>
+                                </div>
+                                <div class="stat-box">
+                                    <div class="stat-label">ファン化度 (Engagement)</div>
+                                    <div class="stat-val" id="stat-eng">0</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="advice-box">
+                            <h4 class="font-bold text-white mb-2 flex items-center gap-2"><i class="fas fa-robot text-red-500"></i> AI解析アドバイス</h4>
+                            <p id="res-advice">ここにあなたのアカウントに対する具体的な改善アドバイスが表示されます。</p>
+                        </div>
+                        
+                        <!-- CTA -->
+                        <div class="mt-10 text-center border-t border-white/10 pt-8">
+                            <p class="text-xs text-slate-400 mb-4 font-bold tracking-wider">戦闘力を上げ、マネタイズ(収益化)を加速させたい方へ</p>
+                            <a href="#" onclick="alert('公式LINEへ遷移します'); return false;" class="inline-block bg-slate-800 hover:bg-slate-700 text-white font-bold py-3.5 px-8 md:px-10 rounded-full border border-slate-600 transition-all hover:scale-105 shadow-lg">
+                                <i class="fab fa-line text-[#06C755] mr-2 text-lg"></i> マネトレ！公式LINEで攻略法を見る
+                            </a>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // タブ切り替え処理
+        function switchTab(mode) {
+            document.getElementById('tab-auto').classList.remove('active');
+            document.getElementById('tab-manual').classList.remove('active');
+            document.getElementById('tab-' + mode).classList.add('active');
+
+            if (mode === 'auto') {
+                document.getElementById('mode-auto').classList.remove('hidden');
+                document.getElementById('mode-manual').classList.add('hidden');
+            } else {
+                document.getElementById('mode-auto').classList.add('hidden');
+                document.getElementById('mode-manual').classList.remove('hidden');
+            }
+        }
+
+        // 文字列から一意のハッシュを生成（擬似乱数用シード）
+        function cyrb128(str) {
+            let h1 = 1779033703, h2 = 3144134277,
+                h3 = 1013904242, h4 = 2773480762;
+            for (let i = 0, k; i < str.length; i++) {
+                k = str.charCodeAt(i);
+                h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+                h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+                h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+                h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+            }
+            h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+            h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+            h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+            h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+            return [(h1^h2^h3^h4)>>>0, (h2^h1)>>>0, (h3^h1)>>>0, (h4^h1)>>>0];
+        }
+
+        // シード付き乱数ジェネレーター
+        function sfc32(a, b, c, d) {
+            return function() {
+              a >>>= 0; b >>>= 0; c >>>= 0; d >>>= 0; 
+              var t = (a + b | 0) + d | 0;
+              d = d + 1 | 0;
+              a = b ^ b >>> 9;
+              b = c + (c << 3) | 0;
+              c = c << 21 | c >>> 11;
+              c = c + t | 0;
+              return (t >>> 0) / 4294967296;
+            }
+        }
+
+        // IDから擬似的な数値を生成
+        function generateMockData(id, platform) {
+            const seed = cyrb128(id.toLowerCase() + platform);
+            const rand = sfc32(seed[0], seed[1], seed[2], seed[3]);
+
+            // フォロワー数 (10 ~ 100,000) べき乗を使って低〜中堅層が出やすくする
+            const followers = Math.floor(Math.pow(rand(), 3) * 100000) + 10;
+            
+            // フォロー数 (フォロワーの0.1 ~ 1.5倍)
+            const following = Math.floor(followers * (rand() * 1.4 + 0.1)) + 1;
+
+            // インプレッション (フォロワーの 0.5 ~ 10倍)
+            const imp = Math.floor(followers * (rand() * 9.5 + 0.5));
+
+            // いいね数 (インプレッションの 0.01 ~ 0.08)
+            const likes = Math.floor(imp * (rand() * 0.07 + 0.01));
+
+            return { followers, following, imp, likes };
+        }
+
+        // Auto Mode (IDから) の実行
+        function startAutoAnalysis() {
+            const targetId = document.getElementById('auto-id').value.trim();
+            const platform = document.getElementById('auto-platform').value;
+
+            if (!targetId) {
+                alert("アカウントIDを入力してください。");
+                return;
+            }
+
+            // シミュレーションデータを生成して手動入力欄に隠れてセット
+            const mockData = generateMockData(targetId, platform);
+            document.getElementById('inp-followers').value = mockData.followers;
+            document.getElementById('inp-following').value = mockData.following;
+            document.getElementById('inp-imp').value = mockData.imp;
+            document.getElementById('inp-likes').value = mockData.likes;
+
+            // ID表示用UIを更新
+            document.getElementById('target-id-display').classList.remove('hidden');
+            document.getElementById('res-target-id').innerText = `@${targetId}`;
+
+            // ローダーのテキストを変更
+            document.getElementById('loader-text').innerText = "EXTRACTING ID DATA...";
+            document.getElementById('loader-logs').innerHTML = `
+                <span>SEARCHING @${targetId.toUpperCase()}...</span>
+                <span>SIMULATING ENGAGEMENT PATTERNS...</span>
+                <span>CALCULATING POWER SCORE...</span>
+            `;
+
+            executeAnalysisFlow();
+        }
+
+        // Manual Mode (手動) の実行
+        function startAnalysis() {
+            document.getElementById('target-id-display').classList.add('hidden');
+            document.getElementById('loader-text').innerText = "ANALYZING DATA...";
+            document.getElementById('loader-logs').innerHTML = `
+                <span>PROCESSING INPUT DATA...</span>
+                <span>CALCULATING INFLUENCE METRICS...</span>
+                <span>GENERATING RADAR CHART...</span>
+            `;
+            executeAnalysisFlow();
+        }
+
+        // 共通の分析フロー（プレースホルダー非表示 -> ローディング -> 計算）
+        function executeAnalysisFlow() {
+            // 初期状態のプレースホルダーを消す
+            document.getElementById('initial-placeholder').style.display = 'none';
+            document.getElementById('result-section').style.display = 'none';
+            
+            // ローダーを表示
+            document.getElementById('loader').style.display = 'flex';
+
+            setTimeout(() => {
+                document.getElementById('loader').style.display = 'none';
+                calculateScore();
+            }, 1800);
+        }
+
+        let radarChart = null;
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.font.family = "'Noto Sans JP', sans-serif";
+
+        function calculateScore() {
+            // 入力値取得
+            const followers = parseInt(document.getElementById('inp-followers').value) || 0;
+            const following = parseInt(document.getElementById('inp-following').value) || 0;
+            const imp = parseInt(document.getElementById('inp-imp').value) || 0;
+            const likes = parseInt(document.getElementById('inp-likes').value) || 0;
+
+            // 各パラメーターの計算 (100点満点)
+            
+            // 1. 影響力 (フォロワー数ベース。10,000人で100点)
+            let infScore = Math.min((followers / 10000) * 100, 100);
+            if (followers < 100) infScore = Math.max(infScore, 5);
+
+            // 2. 権威性 (FF比。フォロワーがフォローの3倍以上で100点)
+            let ffRatio = following > 0 ? followers / following : followers;
+            let authScore = Math.min((ffRatio / 3) * 100, 100);
+            if (ffRatio < 0.5) authScore = Math.max(authScore, 10);
+
+            // 3. 拡散力 (インプレッション率。フォロワー数に対するインプ割合。200%で100点)
+            let impRatio = followers > 0 ? imp / followers : 0;
+            let reachScore = Math.min((impRatio / 2) * 100, 100);
+
+            // 4. ファン化度 (エンゲージメント率。インプに対するいいね割合。5%で100点)
+            let engRatio = imp > 0 ? likes / imp : 0;
+            let engScore = Math.min((engRatio / 0.05) * 100, 100);
+
+            // スコア補正 (0-100に丸める)
+            infScore = Math.round(infScore);
+            authScore = Math.round(authScore);
+            reachScore = Math.round(reachScore);
+            engScore = Math.round(engScore);
+
+            // 総合戦闘力 (10000点満点)
+            const totalPower = Math.round(((infScore * 0.3) + (authScore * 0.2) + (reachScore * 0.2) + (engScore * 0.3)) * 100);
+
+            // ランク判定
+            let rank = 'D';
+            let rankClass = 'rank-D';
+            let advice = '';
+
+            if (totalPower >= 8500) {
+                rank = 'S'; rankClass = 'rank-S';
+                advice = "【トップインフルエンサー層】圧倒的な戦闘力です！あなたの発信は既に強力な資産となっています。今のエンゲージメントを維持しつつ、独自商品の販売や高単価リスト取りへと移行するフェーズです。";
+            } else if (totalPower >= 6000) {
+                rank = 'A'; rankClass = 'rank-A';
+                advice = "【実力派クリエイター層】非常に高いポテンシャルを秘めています。数字のバランスが良く、ファンも定着しています。今後は「拡散力」を高めるためのバズ企画や、他の発信者とのコラボで一気にSランクを目指しましょう。";
+            } else if (totalPower >= 3500) {
+                rank = 'B'; rankClass = 'rank-B';
+                advice = "【成長期のアクティブ層】基礎戦闘力は備わっています。";
+                if (authScore < 50) advice += "フォロー数が多すぎると権威性が下がります。本当に有益なアカウントのみに絞りましょう。";
+                else if (engScore < 50) advice += "インプレッションに対して「いいね」が不足しています。読み手に刺さる、感情を動かすライティングを意識してください。";
+                else advice += "このまま継続し、フォロワー数を地道に増やしていくことが次の壁を突破する鍵です。";
+            } else if (totalPower >= 1500) {
+                rank = 'C'; rankClass = 'rank-C';
+                advice = "【基礎構築フェーズ】今はまだ戦闘力が低いですが、伸びしろは十分にあります。まずはターゲットを明確にし、専門性のある有益な発信を毎日継続して「基礎体力（フォロワーとインプレッション）」を鍛えましょう。";
+            } else {
+                rank = 'D'; rankClass = 'rank-D';
+                advice = "【初期設定フェーズ】まだアカウントが育っていない状態です。まずは相互フォローなどで初期の繋がりを作りつつ、プロフィールの整備と、誰に向けて何を発信するかの「コンセプト設計」をやり直すことをお勧めします。";
+            }
+
+            // アニメーション付きでスコア表示
+            animateValue(document.getElementById('res-score'), 0, totalPower, 1000);
+            
+            const rankEl = document.getElementById('res-rank');
+            rankEl.innerText = rank;
+            rankEl.className = 'rank-badge ' + rankClass;
+
+            document.getElementById('stat-inf').innerText = infScore;
+            document.getElementById('stat-auth').innerText = authScore;
+            document.getElementById('stat-reach').innerText = reachScore;
+            document.getElementById('stat-eng').innerText = engScore;
+            document.getElementById('res-advice').innerText = advice;
+
+            // レーダーチャート描画
+            drawChart([infScore, authScore, reachScore, engScore]);
+
+            document.getElementById('result-section').style.display = 'block';
+            
+            // モバイルの場合は結果エリアまでスクロール
+            if (window.innerWidth < 1024) {
+                document.getElementById('result-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        // 数値カウントアップアニメーション
+        function animateValue(obj, start, end, duration) {
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                obj.innerHTML = Math.floor(progress * (end - start) + start).toLocaleString();
+                if (progress < 1) {
+                    window.requestAnimationFrame(step);
+                }
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        function drawChart(dataObj) {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            
+            if (radarChart) {
+                radarChart.destroy();
+            }
+
+            radarChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['影響力', '権威性', '拡散力', 'ファン化度'],
+                    datasets: [{
+                        label: 'アカウントステータス',
+                        data: dataObj,
+                        backgroundColor: 'rgba(0, 243, 255, 0.2)',
+                        borderColor: '#00f3ff',
+                        pointBackgroundColor: '#FF0000',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: '#FF0000',
+                        borderWidth: 2,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(255, 255, 255, 0.1)' },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            pointLabels: {
+                                color: '#cbd5e1',
+                                font: { size: 12, weight: 'bold', family: "'Noto Sans JP', sans-serif" }
+                            },
+                            ticks: {
+                                display: false,
+                                min: 0,
+                                max: 100,
+                                stepSize: 25
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
